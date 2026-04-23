@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="tr" data-theme="light">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=1440"/>
+<title>Finrota Partner Hub</title>
+<link rel="stylesheet" href="css/app.css"/>
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+</head>
+<body>
+<div id="root"></div>
+
+<!-- Data & core -->
+<script src="data/seed.js"></script>
+<script src="js/store.js"></script>
+<script src="js/i18n.js"></script>
+
+<!-- UI layer -->
+<script type="text/babel" src="js/icons.jsx"></script>
+<script type="text/babel" src="js/ui.jsx"></script>
+<script type="text/babel" src="js/shell.jsx"></script>
+<script type="text/babel" src="js/login.jsx"></script>
+
+<!-- Partner pages -->
+<script type="text/babel" src="js/partner/dashboard.jsx"></script>
+<script type="text/babel" src="js/pages/opportunities.jsx"></script>
+<script type="text/babel" src="js/pages/new-opp.jsx"></script>
+<script type="text/babel" src="js/pages/training.jsx"></script>
+<script type="text/babel" src="js/pages/marketing.jsx"></script>
+<script type="text/babel" src="js/pages/commissions.jsx"></script>
+<script type="text/babel" src="js/pages/messages.jsx"></script>
+<script type="text/babel" src="js/pages/support.jsx"></script>
+<script type="text/babel" src="js/pages/misc.jsx"></script>
+<script type="text/babel" src="js/pages/settings.jsx"></script>
+
+<!-- Admin pages -->
+<script type="text/babel" src="js/admin/admin-pages.jsx"></script>
+
+<!-- App -->
+<script type="text/babel">
+const { useState, useEffect } = React;
+
+function App() {
+  const { user } = useSession();
+  const prefs = usePrefs();
+  const [page, setPage] = useState(() => localStorage.getItem('finrota_page') || 'dashboard');
+
+  useEffect(() => { applyPrefs(prefs); }, [prefs.theme, prefs.lang]);
+  useEffect(() => { localStorage.setItem('finrota_page', page); }, [page]);
+
+  if (!user) return <><LoginScreen onLoggedIn={() => setPage('dashboard')}/><ToastHost/></>;
+
+  const role = user.role;
+  const nav = role === 'finrota' ? NAV_FINROTA : NAV_PARTNER;
+
+  const goTo = (key) => {
+    // handle {page, focus} from dashboard row clicks
+    if (typeof key === 'object' && key !== null) { setPage(key.page); return; }
+    // partner "new-opportunity" alias
+    if (key === 'new-opportunity') { setPage('new_opp'); return; }
+    setPage(key);
+  };
+
+  const current = nav.find(n => n.key === page) || nav[0];
+  const title = current ? t(current.label) : t('nav.dashboard');
+
+  // Badges
+  const st = getState();
+  const partnerId = user.partnerId;
+  const badges = role === 'finrota' ? {
+    approvals: st.commissions.filter(c => c.status === 'pending').length,
+    support: st.tickets.filter(t => t.status === 'open').length,
+    messages: 2,
+  } : {
+    announcements: 1,
+    messages: 1,
+  };
+
+  let body;
+  if (role === 'partner') {
+    switch (page) {
+      case 'dashboard': body = <PartnerDashboard currentUser={user} onNav={goTo}/>; break;
+      case 'opportunities': body = <OpportunitiesPage role="partner" currentUser={user}/>; break;
+      case 'new_opp': body = <NewOpportunity currentUser={user} onDone={() => setPage('opportunities')}/>; break;
+      case 'customers': body = <CustomersPage role="partner" currentUser={user}/>; break;
+      case 'commissions': body = <CommissionsPage role="partner" currentUser={user}/>; break;
+      case 'training': body = <TrainingPage role="partner" currentUser={user}/>; break;
+      case 'marketing': body = <MarketingPage role="partner"/>; break;
+      case 'messages': body = <MessagesPage role="partner" currentUser={user}/>; break;
+      case 'support': body = <SupportPage role="partner" currentUser={user}/>; break;
+      case 'announcements': body = <AnnouncementsPage role="partner" currentUser={user}/>; break;
+      case 'settings': body = <SettingsPage currentUser={user}/>; break;
+      default: body = <PartnerDashboard currentUser={user} onNav={goTo}/>;
+    }
+  } else {
+    switch (page) {
+      case 'dashboard': body = <FinrotaDashboard currentUser={user} onNav={goTo}/>; break;
+      case 'partners': body = <PartnersPage/>; break;
+      case 'opportunities': body = <OpportunitiesPage role="finrota" currentUser={user}/>; break;
+      case 'customers': body = <CustomersPage role="finrota" currentUser={user}/>; break;
+      case 'commissions': body = <CommissionsPage role="finrota" currentUser={user}/>; break;
+      case 'approvals': body = <ApprovalsPage/>; break;
+      case 'messages': body = <MessagesPage role="finrota" currentUser={user}/>; break;
+      case 'support': body = <SupportPage role="finrota" currentUser={user}/>; break;
+      case 'training': body = <TrainingPage role="finrota" currentUser={user}/>; break;
+      case 'announcements': body = <AnnouncementsPage role="finrota" currentUser={user}/>; break;
+      case 'reports': body = <ReportsPage/>; break;
+      case 'settings': body = <SettingsPage currentUser={user}/>; break;
+      default: body = <FinrotaDashboard currentUser={user} onNav={goTo}/>;
+    }
+  }
+
+  return (
+    <>
+      <AppShell role={role} currentUser={user} page={page} onNav={goTo} title={title} badges={badges} onSwitchRole={() => {}}>
+        {body}
+      </AppShell>
+      <ToastHost/>
+    </>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
